@@ -153,6 +153,8 @@ def _key_vendor(spec: str) -> str | None:
         "realtime": "openai",
         "qwen": "dashscope",
         "qwen-omni": "dashscope",
+        "doubao": "doubao",
+        "seed-realtime": "doubao",
     }.get(vendor, vendor)
 
 
@@ -384,6 +386,7 @@ KEY_ENV_FOR = {
     "openrouter": "OPENROUTER_API_KEY",
     "deepseek": "DEEPSEEK_API_KEY",
     "vercel": "AI_GATEWAY_API_KEY",
+    "doubao": "VOLC_API_KEY",
 }
 
 # Freefall.app: provider names in Settings -> brain vendor. Keys live in the
@@ -714,6 +717,21 @@ def voice_check(cfg: Config, probe=None) -> tuple[str, str | None]:
     )
 
 
+def live_check(cfg: Config) -> str:
+    """Status line for the Live model: which backend is picked and whether
+    its API key is available. Sends nothing; an unset Live key is a note,
+    not a fix (Live mode is opt-in)."""
+    spec = cfg.live_provider
+    key_vendor = _key_vendor(split_spec(spec)[0])
+    if key_vendor is None:
+        return f"{spec} (needs no key)"
+    env = " or ".join(cfg.key_envs.get(key_vendor, [])) or f"a {key_vendor} key"
+    src = cfg.api_key_source(key_vendor)
+    if src:
+        return f"{spec} (key {env} found in ${src})"
+    return f"{spec} (key missing: set {env} to use Live mode)"
+
+
 def chatgpt_plan_check(cfg: Config, find=None, status=None) -> tuple[str, str | None]:
     """(status line, fix or None) for "Use my ChatGPT plan". Runs only
     `codex login status` and reports its category: never a token, never the
@@ -800,6 +818,7 @@ def cmd_doctor(args) -> int:
         "openai-compatible",
         "typesafe",
         "deepgram",
+        "doubao",
     ):
         src = cfg.api_key_source(vendor)
         status = f"found in ${src}" if src else "missing (" + " | ".join(cfg.key_envs.get(vendor, [])) + ")"
@@ -820,6 +839,7 @@ def cmd_doctor(args) -> int:
             print_report(line.strip(), rest="  ")
     print()
     print_report(f"Configured: provider={cfg.provider} decider={cfg.decider} stt={cfg.stt}", rest="  ")
+    print_report(f"Live model: {live_check(cfg)}", rest="  ")
     selection = (None, None) if sys.platform == "win32" else app_selection()
     for line in selected_key_report(cfg, *selection):
         print_report(line, rest="  ")

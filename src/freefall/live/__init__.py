@@ -39,6 +39,8 @@ LIVE_VENDORS = {
     "qwen": "qwen",
     "qwen-omni": "qwen",
     "dashscope": "qwen",
+    "doubao": "doubao",
+    "seed-realtime": "doubao",
     "fake": "fake",
 }
 

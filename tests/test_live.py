@@ -17,6 +17,7 @@ from freefall.live import Resolver, make_backend, match_ax
 from freefall.live.agent import QUEUED_AFTER_DENY, LiveAgent, act_failed, voiced
 from freefall.live.base import LiveEvent, Usage, resample_pcm16
 from freefall.live.fake import FakeLiveBackend
+from freefall.live.doubao import DoubaoRealtimeBackend
 from freefall.live.gemini import GeminiLiveBackend, usage_from
 from freefall.live.openai import OpenAIRealtimeBackend
 from freefall.live.openai import usage_from as oa_usage
@@ -128,7 +129,7 @@ def test_gemini_events_parsing():
     assert kinds[-1][0] == "closed"
 
 
-@pytest.mark.parametrize("backend", [GeminiLiveBackend, OpenAIRealtimeBackend])
+@pytest.mark.parametrize("backend", [GeminiLiveBackend, OpenAIRealtimeBackend, DoubaoRealtimeBackend])
 def test_live_uses_system_socks_proxy(backend, monkeypatch):
     from python_socks.async_.asyncio import Proxy
 
