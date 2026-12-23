@@ -140,6 +140,7 @@ class DoubaoRealtimeBackend:
         base_url: str = DEFAULT_BASE_URL,
         voice: str = DEFAULT_VOICE,
         mute_after_s: float = 0.3,
+        silence_ms: int | None = None,
         connect_timeout_s: float = 10.0,
         close_timeout_s: float = 1.0,
     ):
@@ -150,7 +151,9 @@ class DoubaoRealtimeBackend:
         self._key = api_key
         self.base_url = base_url.rstrip("/")
         self.voice = voice
-        self.mute_after_s = mute_after_s
+        # The brain passes live_silence_ms: the quiet time before input is
+        # muted and the model is told the user stopped talking.
+        self.mute_after_s = silence_ms / 1000.0 if silence_ms is not None else mute_after_s
         self.connect_timeout_s = connect_timeout_s
         self.close_timeout_s = close_timeout_s
         self.frame_s = FRAME_S

@@ -70,6 +70,9 @@ def test_doubao_is_registered_and_configured(monkeypatch):
     # Aliases and the default model when the spec names none.
     alias = make_backend("seed-realtime", cfg)
     assert isinstance(alias, DoubaoRealtimeBackend) and alias.model == DEFAULT_MODEL
+    # The brain's LiveAgent factory always passes live_silence_ms.
+    tuned = make_backend("doubao:Doubao-Seed-Realtime-1.0", cfg, silence_ms=500)
+    assert isinstance(tuned, DoubaoRealtimeBackend) and tuned.mute_after_s == 0.5
 
 
 def test_missing_key_is_a_provider_error(monkeypatch):
