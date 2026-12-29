@@ -283,9 +283,9 @@ jobs:
           fi
       # The dependency-graph SBOM API is unavailable on some forks (404 when
       # dependency graph / SBOM export is disabled). It is an optional release
-      # asset: continue without it instead of failing the draft release.
+      # asset: the run block below handles the failed export itself and exits 0,
+      # so the draft release is still published without an SBOM.
       - name: SBOM (SPDX, from the dependency graph)
-        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
