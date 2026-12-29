@@ -76,7 +76,8 @@ public enum BrainLaunch {
         let liveVendor = liveProvider.split(separator: ":").first.map { $0.lowercased() } ?? ""
         let liveKey = ["gemini-live": "GEMINI_API_KEY", "gemini": "GEMINI_API_KEY", "gemini-duplex": "GEMINI_API_KEY",
                        "openai-realtime": "OPENAI_API_KEY", "realtime": "OPENAI_API_KEY",
-                       "openai": "OPENAI_API_KEY"][liveVendor]
+                       "openai": "OPENAI_API_KEY",
+                       "doubao": "VOLC_API_KEY", "seed-realtime": "VOLC_API_KEY"][liveVendor]
         var out: [String] = []
         for a in [provider(named: name).keyAccount, liveKey, "OPENAI_API_KEY"].compactMap({ $0 }) where !out.contains(a) {
             out.append(a)
@@ -276,7 +277,7 @@ public enum BrainLaunch {
     /// another provider than the one selected now.
     public static func everyKeyAccount(stored: [String]) -> [String] {
         var out: [String] = []
-        let known = providers.compactMap(\.keyAccount) + ["GEMINI_API_KEY", "OPENAI_API_KEY"]
+        let known = providers.compactMap(\.keyAccount) + ["GEMINI_API_KEY", "OPENAI_API_KEY", "VOLC_API_KEY"]
         for a in known + stored where !a.isEmpty && !out.contains(a) { out.append(a) }
         return out
     }

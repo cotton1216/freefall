@@ -40,6 +40,23 @@ import Testing
         #expect(LiveProviders.forApp(nil) == LiveProviders.appDefault)
         #expect(LiveProviders.forApp("openai-realtime:gpt-realtime-2.1") == "openai-realtime:gpt-realtime-2.1")
         #expect(LiveProviders.forApp("gemini-live:gemini-4-live") == "gemini-live:gemini-4-live")
+        #expect(LiveProviders.forApp("doubao:Doubao-Seed-Realtime-1.0") == "doubao:Doubao-Seed-Realtime-1.0")
+        #expect(LiveProviders.forApp("seed-realtime:Doubao-Seed-Realtime-1.0") == "seed-realtime:Doubao-Seed-Realtime-1.0")
+    }
+
+    /// Doubao Seed-Realtime names its receiver (ByteDance / Volcano Engine) in
+    /// the disclosure and gets its VOLC_API_KEY from the Keychain.
+    @Test func doubaoLiveIsNamedAndKeyedLikeOtherVendors() {
+        #expect(Disclosure.company(vendor: "doubao") == "ByteDance / Volcano Engine")
+        #expect(Disclosure.company(vendor: "seed-realtime") == "ByteDance / Volcano Engine")
+        #expect(Disclosure.recipients(provider: "Anthropic", liveProvider: "doubao:Doubao-Seed-Realtime-1.0", openAIKey: false)
+            == ["Anthropic", "ByteDance / Volcano Engine"])
+        #expect(Disclosure.firstRun(provider: "Demo", model: "demo", liveProvider: "doubao:Doubao-Seed-Realtime-1.0",
+                                    liveOn: true, openAIKey: false).contains("to ByteDance / Volcano Engine,"))
+        #expect(BrainLaunch.brainKeyAccounts(provider: "Demo", liveProvider: "doubao:Doubao-Seed-Realtime-1.0")
+            == ["VOLC_API_KEY", "OPENAI_API_KEY"])
+        #expect(BrainLaunch.brainKeyAccounts(provider: "Demo", liveProvider: "seed-realtime:Doubao-Seed-Realtime-1.0")
+            == ["VOLC_API_KEY", "OPENAI_API_KEY"])
     }
 
     @Test func defaultIsGeminiLive1AndDuplexIsAChoice() {

@@ -23,6 +23,8 @@ PRICES: dict[str, dict[str, float]] = {
     "gpt-realtime-2.1": dict(in_text=4.00, in_audio=32.00, in_image=5.00, out_text=24.00, out_audio=64.00),
     "gpt-realtime-2.1-mini": dict(in_text=0.60, in_audio=10.00, in_image=0.80, out_text=2.40, out_audio=20.00),
     "qwen3.8-omni-flash-realtime": dict(in_text=0.23, in_audio=0.93, in_image=0.23, out_text=0.70, out_audio=1.87),
+    # Doubao-Seed-Realtime-1.0 bills by session minute (PER_MINUTE); tokens are informational only.
+    "Doubao-Seed-Realtime-1.0": dict(in_text=0, in_audio=0, in_image=0, out_text=0, out_audio=0),
     # planner and helper models
     "gemini-3.5-flash-lite": dict(in_text=0.30, in_audio=0.30, in_image=0.30, out_text=2.50, out_audio=2.50),
     "gemini-3.1-flash-lite": dict(in_text=0.25, in_audio=0.50, in_image=0.25, out_text=1.50, out_audio=1.50),
@@ -30,7 +32,9 @@ PRICES: dict[str, dict[str, float]] = {
 }
 # $ per session minute for models billed by time (paid tier, 2026-12-17):
 # gemini-live-duplex-1 is $0.09 audio + $0.015 for 1 fps video.
-PER_MINUTE: dict[str, float] = {"gemini-live-duplex-1": 0.105}
+# Doubao-Seed-Realtime-1.0 is ¥0.2/min audio, ¥0.4/min with video frames
+# (¥0.4/min ≈ $0.056 at 7.2 CNY/USD); Live always sends screen frames.
+PER_MINUTE: dict[str, float] = {"gemini-live-duplex-1": 0.105, "Doubao-Seed-Realtime-1.0": 0.056}
 DECISIONS_PER_M_INPUT = 0.10  # OpenAI Decisions API, output free
 STT_PER_MIN = {"gpt-4o-mini-transcribe": 0.003, "gpt-4o-transcribe": 0.006}
 

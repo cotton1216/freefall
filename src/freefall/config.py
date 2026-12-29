@@ -40,6 +40,8 @@ DEFAULT_KEY_ENVS: dict[str, list[str]] = {
     "typesafe": ["TYPESAFE_API_KEY"],
     "liquid": ["LIQUID_API_KEY"],
     "dashscope": ["DASHSCOPE_API_KEY"],
+    # Doubao Seed-Realtime (Volcengine console > API Key management).
+    "doubao": ["VOLC_API_KEY", "DOUBAO_API_KEY"],
     # Bearer key of a dexter-server started with DEXTER_SERVER_KEY (optional).
     "dexter": ["FREEFALL_DEXTER_KEY"],
 }
@@ -55,6 +57,8 @@ DEFAULT_BASE_URLS: dict[str, str] = {
     "lmstudio": "http://localhost:1234/v1",
     "vllm": "http://localhost:8000/v1",
     "openai-compatible": "http://localhost:8000/v1",
+    # Doubao Seed-Realtime WebSocket endpoint (the backend switches https -> wss).
+    "doubao": "https://openspeech.bytedance.com/api/v3/realtime",
     # Local Whisper server for speech-to-text (README: Voice that stays on your Mac). Loopback only:
     # audio/stt.py refuses any other host.
     "whisper-local": "http://127.0.0.1:8178/v1",
