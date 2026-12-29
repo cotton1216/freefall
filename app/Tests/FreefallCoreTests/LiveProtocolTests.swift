@@ -59,6 +59,33 @@ import Testing
             == ["VOLC_API_KEY", "OPENAI_API_KEY"])
     }
 
+    /// Settings > Models lists every offered backend with a valid vendor and
+    /// a Keychain account the API-key picker can save; unknown saved specs keep
+    /// a temporary custom row instead of snapping back to the default.
+    @Test func settingsChoicesAreCompleteAndFallbackStable() {
+        let specs = LiveProviders.appChoices.map(\.spec)
+        #expect(specs.contains("doubao:Doubao-Seed-Realtime-1.0"))
+        #expect(specs.contains(LiveProviders.appDefault))
+        for choice in LiveProviders.appChoices {
+            #expect(LiveProviders.appVendors.contains(choice.vendor))
+            #expect(choice.keyAccount != nil)
+            #expect(BrainLaunch.keyAccounts.contains(choice.keyAccount!))
+            #expect(LiveProviders.choice(for: choice.spec) == choice)
+        }
+        #expect(LiveProviders.choice(for: nil) == LiveProviders.choice(for: LiveProviders.appDefault))
+        // An app-allowed vendor/model the picker does not list (duplex, alias,
+        // another model id) keeps a custom row instead of snapping to default.
+        #expect(LiveProviders.choice(for: "gemini-duplex:gemini-live-duplex-1") == nil)
+        #expect(LiveProviders.choice(for: "seed-realtime:Doubao-Seed-Realtime-1.0") == nil)
+        let custom = LiveProviders.pickerChoice(for: "gemini-live:gemini-4-live")
+        #expect(custom.spec == "gemini-live:gemini-4-live" && custom.name == "gemini-live:gemini-4-live")
+        #expect(custom.keyAccount == "GEMINI_API_KEY")
+        // A vendor the app never offers falls back to the default choice.
+        #expect(LiveProviders.pickerChoice(for: "qwen:qwen3.8-omni-flash-realtime").spec == LiveProviders.appDefault)
+        #expect(LiveProviders.pickerChoice(for: nil).spec == LiveProviders.appDefault)
+        #expect(LiveProviders.keyAccount(for: "seed-realtime:Doubao-Seed-Realtime-1.0") == "VOLC_API_KEY")
+    }
+
     @Test func defaultIsGeminiLive1AndDuplexIsAChoice() {
         #expect(LiveProviders.appDefault == "gemini-live:gemini-live-1")
         #expect(LiveProviders.forApp("gemini-duplex:gemini-live-duplex-1") == "gemini-duplex:gemini-live-duplex-1")

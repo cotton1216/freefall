@@ -736,6 +736,19 @@ final class AppState: ObservableObject {
         brainSettingsChanged()
     }
 
+    /// Settings > Models: pick the Live backend (Gemini Live, Doubao
+    /// Seed-Realtime, OpenAI Realtime). The selected vendor's key is handed to
+    /// the brain on its next start, so an active Live session ends and the
+    /// brain restarts; the disclosure gate asks for the new company when Live
+    /// is switched on again.
+    func chooseLiveProvider(_ spec: String) {
+        let next = LiveProviders.forApp(spec)
+        guard next != liveProvider else { return }
+        if live { endLive(notify: false) }
+        liveProvider = next  // didSet persists to UserDefaults
+        brainSettingsChanged()
+    }
+
     // MARK: - What leaves the Mac
 
     /// Who receives data: the model's company, the Live model's (only while

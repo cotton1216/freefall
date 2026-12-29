@@ -281,10 +281,21 @@ jobs:
           else
             echo "::notice::no packaging/homebrew/freefall.rb or no DMG: no cask in this release"
           fi
+      # The dependency-graph SBOM API is unavailable on some forks (404 when
+      # dependency graph / SBOM export is disabled). It is an optional release
+      # asset: continue without it instead of failing the draft release.
       - name: SBOM (SPDX, from the dependency graph)
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api "repos/$GITHUB_REPOSITORY/dependency-graph/sbom" --jq .sbom > dist/freefall-sbom.spdx.json
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/dependency-graph/sbom" --jq .sbom > dist/freefall-sbom.spdx.json.tmp 2>/tmp/sbom-error.log; then
+            mv dist/freefall-sbom.spdx.json.tmp dist/freefall-sbom.spdx.json
+          else
+            rm -f dist/freefall-sbom.spdx.json.tmp
+            echo "::notice::SBOM export unavailable for this repository; continuing without freefall-sbom.spdx.json"
+            cat /tmp/sbom-error.log || true
+          fi
       - name: SHA256SUMS
         working-directory: dist
         run: |
