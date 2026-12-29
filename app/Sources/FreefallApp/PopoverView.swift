@@ -36,6 +36,9 @@ struct PopoverView: View {
             if let offer = state.modelOffer {
                 modelOffer(offer).padding(.horizontal, 14).padding(.bottom, 10)
             }
+            if state.firstTaskPending {
+                firstTask.padding(.horizontal, 14).padding(.bottom, 10)
+            }
             askField.padding(.horizontal, 14)
             talkHint.padding(.horizontal, 14).padding(.top, 6)
             if let note = state.talkMovedNote ?? state.shortcutNote {
@@ -62,7 +65,11 @@ struct PopoverView: View {
         .frame(width: 360)
         .frame(maxHeight: maximumHeight)
         .fixedSize(horizontal: false, vertical: true)
-        .background(P.surface.opacity(Theme.Accessibility.reduceTransparency ? 1 : 0))
+        .background(P.surface)
+        // Typing goes to the ask field when the box opens, not to a button
+        // (a space pressed the gear); CommandBoxFocus does it in AppKit too.
+        .defaultFocus($askFocused, true)
+        .onAppear { askFocused = true }
     }
 
     private var activity: some View {
@@ -132,11 +139,62 @@ struct PopoverView: View {
         .onAppear { if state.chatgptSignIn == .unchecked { state.checkChatGPTPlan() } }
     }
 
+    /// Right after setup until the first task: how to start one, in one line,
+    /// with Start for what is typed below and one sample task (FirstTask).
+    var firstTask: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(FirstTask.line(open: state.workingOpenShortcut?.display, talk: state.companion.talk.display))
+                .font(T.body).foregroundStyle(P.ink).fixedSize(horizontal: false, vertical: true)
+            if let fix = state.firstTaskFix {
+                // Refused for a missing permission: which one, and the one button for its page.
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11)).foregroundStyle(P.hold)
+                    Text(fix.line).font(T.callout).foregroundStyle(P.ink).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                .accessibilityElement(children: .combine)
+                Button(fix.button) {
+                    PermissionsModel.open(fix.pane) { outcome in
+                        state.firstTaskAlertWaiting = outcome == .answerOpenAlertFirst
+                        // The box floats above other windows and would cover the alert it just brought forward.
+                        if outcome == .answerOpenAlertFirst { state.closeCommandBox() }
+                    }
+                }
+                .buttonStyle(PrimaryButton())
+                if state.firstTaskAlertWaiting {
+                    Text(PermissionPrompt.answerOpenAlert).font(T.callout).foregroundStyle(P.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            HStack(spacing: 10) {
+                Button("Start") { state.ask(state.draft) }
+                    .buttonStyle(PrimaryButton())
+                    .disabled(state.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .help("Starts what you typed below. Return does the same.")
+                Button(FirstTask.sampleTitle) { state.runSampleTask() }
+                    .buttonStyle(SecondaryButton())
+                    .help("A first task: opens Calculator, through the same safety checks and mode as any task.")
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.card).fill(P.surfaceSunken))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).stroke(P.canopy.opacity(0.6), lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("First task")
+    }
+
     /// What streams, and to whom, while connected.
     var sending: some View {
         HStack(spacing: 6) {
             Circle().fill(P.canopy).frame(width: 6, height: 6)
-            Text(state.sendingText).font(T.callout).foregroundStyle(P.ink2).lineLimit(2)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(state.sendingText).font(T.callout).foregroundStyle(P.ink2).lineLimit(2)
+                if let remote = state.connectedRemoteNote {
+                    Text(remote).font(T.callout).foregroundStyle(P.ink).lineLimit(2)
+                }
+            }
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
@@ -236,8 +294,14 @@ struct PopoverView: View {
             Circle().fill(state.live ? P.canopy : P.ink3).frame(width: 6, height: 6)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Live").font(T.label).foregroundStyle(P.ink)
-                Text(state.live ? (state.liveDetail ?? "Listening and watching") : "Talk while it watches and acts")
-                    .font(T.caption).foregroundStyle(P.ink2).lineLimit(1)
+                if !state.live, let error = state.liveError {
+                    // Why Live did not start or stopped (a missing key, a dead proxy, a closed session), kept after it switched off.
+                    Text(error).font(T.caption).foregroundStyle(P.cutawayInk)
+                        .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                } else {
+                    Text(state.live ? (state.liveDetail ?? "Listening and watching") : "Talk while it watches and acts")
+                        .font(T.caption).foregroundStyle(P.ink2).lineLimit(1)
+                }
             }
             Spacer()
             Toggle("", isOn: Binding(get: { state.live }, set: { state.setLive($0) }))
@@ -249,7 +313,7 @@ struct PopoverView: View {
     var mode: some View {
         VStack(alignment: .leading, spacing: 7) {
             liveToggle.padding(.bottom, 3)
-            ModeSegments(mode: $state.mode, driveAllowed: state.driveConsent)
+            ModeSegments(mode: state.modePick, driveAllowed: state.driveConsent)
             Text(BrainLaunch.provider(named: state.provider).scripted && state.mode != .guide
                  ? "The Demo model always runs as a dry run (or Guide): it plans and clicks nothing."
                  : state.mode.note).font(T.callout).foregroundStyle(P.ink2)
@@ -325,9 +389,10 @@ struct PopoverView: View {
             StepGlyph(status: s.status, time: time).background(Circle().fill(P.surfaceSunken))
             Text(s.text).font(s.status == .active || s.status == .waiting ? T.headline : T.body)
                 .foregroundStyle(s.status == .todo ? P.ink3 : P.ink).lineLimit(1)
+                .help(s.error ?? "")  // the client's whole reason when the words are cut short
             Spacer()
             if s.status == .waiting {
-                Text("in \(state.countdown) s").font(T.mono).foregroundStyle(P.hold)
+                Text("in \(state.countdown) s").font(T.mono).foregroundStyle(P.holdInk)
             } else if s.totalMs > 0 {
                 Text(String(format: "%.1f s", s.totalMs / 1000)).font(T.mono.monospacedDigit()).foregroundStyle(P.ink3)
             }
@@ -345,7 +410,7 @@ struct PopoverView: View {
             }
             ForEach(state.recent) { t in
                 HStack(spacing: 8) {
-                    StepGlyph(status: t.landed ? .done : .failed)
+                    StepGlyph(status: t.historyStatus.glyph)
                     Text(t.title).font(T.body).foregroundStyle(P.ink).lineLimit(1).truncationMode(.middle)
                     Spacer()
                     Text(formatDuration(t.duration)).font(T.mono.monospacedDigit()).foregroundStyle(P.ink3)
@@ -353,6 +418,7 @@ struct PopoverView: View {
                 }
                 .frame(height: 26)
                 .accessibilityElement(children: .combine)
+                .accessibilityValue(t.historyStatus.label)
             }
         }
     }

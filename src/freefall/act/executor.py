@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import sys
 from copy import deepcopy
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import Any, Callable
 
 from ..clock import SessionClock
 from ..commands import ELEMENT_VERBS, Command
@@ -38,9 +39,42 @@ class ExecResult:
     posted_client_t: float | None = None
     injected: bool = False
     error: str | None = None
+    # The input went out but its effect could not be confirmed or ruled out
+    # (a remote client's ack with observed.confirm "unconfirmed"): neither ok
+    # nor failed, so the planner checks the screen instead of repeating it.
+    unconfirmed: bool = False
     opened_app: str | None = None
+    # A remote client's AX read-back for the line (its ack's "observed"):
+    # untrusted app text, read only by the safety gate and the brain.
+    observed: dict | None = None
     # What an `open` opened, as the client reports it: app | folder | url | draft.
     opened_kind: str | None = None
+    # How a remote client acted (its observed.via: pid-events, ax-press, ...).
+    via: str | None = None
+    # A type line the client sent but could not read back to show the text
+    # arrived (observed.verified false): its observed.unverified code. Never
+    # proof that the text is there (public #3454).
+    unverified: str | None = None
+    # The text the agent's own copy chord put on the clipboard, as the client
+    # reported it (capped at MAX_COPIED_CHARS). Kept out of `observed`, which
+    # test traces log; read only by the written done check (done_proof).
+    copied_text: str | None = None
+    # A remote client's refusal: its observed.detail, at most 200 characters
+    # (untrusted text, read only by the brain to tell refusals apart).
+    refusal_detail: str | None = None
+
+
+MAX_COPIED_CHARS = 500
+
+
+def take_copied_text(verb: str, observed: Any) -> str | None:
+    """Takes the copied clipboard text out of a client's observed fields
+    (it is never kept there: test traces log them) and returns it, capped at
+    MAX_COPIED_CHARS, for a press line; anything else gives None."""
+    copied = observed.pop("copied_text", None) if isinstance(observed, dict) else None
+    if verb != "press" or not isinstance(copied, str) or not copied.strip():
+        return None
+    return copied[:MAX_COPIED_CHARS]
 
 
 class Executor:
@@ -99,6 +133,20 @@ class Executor:
         return res
 
     async def _post_events(self, res: ExecResult) -> None:
+        if sys.platform == "win32" and res.command.verb in {"press", "hold"} and not self.killswitch.stopped:
+            # Check the whole shortcut first. Pressing and releasing Win alone can open Start.
+            from .windows import virtual_key
+
+            # A key Windows cannot press fails the line like a stop does: nothing
+            # posted, and the run stops with the reason instead of an error.
+            try:
+                for ev in res.events:
+                    if ev.kind == "key_down":
+                        virtual_key(ev.key)
+            except ValueError as exc:
+                res.error = str(exc)
+                return
+
         prev: OSEvent | None = None
         count = self.user_event_count if self.live and res.command.verb == "type" else None
         before = count() if count is not None else 0
