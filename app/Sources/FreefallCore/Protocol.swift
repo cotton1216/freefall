@@ -153,17 +153,82 @@ public struct SessionCreate: Codable, Equatable, Sendable {
 
 // MARK: - Live mode (README: Live mode)
 
+/// One Live backend the Settings picker offers. `spec` is the brain's
+/// `live_provider` value (`vendor:model`); `keyAccount` is the Keychain
+/// account (environment variable name) the backend reads.
+public struct LiveChoice: Equatable, Sendable, Identifiable {
+    public let spec: String
+    public let name: String
+    public let keyAccount: String?
+    public let keyHint: String
+    public let detail: String
+
+    public var id: String { spec }
+    public var vendor: String { spec.split(separator: ":").first.map(String.init) ?? "" }
+
+    public init(spec: String, name: String, keyAccount: String?, keyHint: String, detail: String) {
+        self.spec = spec
+        self.name = name
+        self.keyAccount = keyAccount
+        self.keyHint = keyHint
+        self.detail = detail
+    }
+}
+
 /// Live backends the app may start. Untested ones (the Qwen Omni stub) and
 /// the offline fake stay reachable from `freefall-client` for development only.
 public enum LiveProviders {
     public static let appDefault = "gemini-live:gemini-live-1"
     public static let appVendors: Set<String> = ["gemini-live", "gemini", "gemini-duplex", "openai-realtime", "realtime", "openai", "doubao", "seed-realtime"]
 
+    /// The backends shown in Settings > Models > Live model, in picker order.
+    public static let appChoices: [LiveChoice] = [
+        LiveChoice(spec: "gemini-live:gemini-live-1",
+                   name: "Gemini Live",
+                   keyAccount: "GEMINI_API_KEY",
+                   keyHint: "aistudio.google.com/apikey",
+                   detail: "Google Gemini Live over WebSocket: continuous voice and screen frames."),
+        LiveChoice(spec: "doubao:Doubao-Seed-Realtime-1.0",
+                   name: "Doubao Seed-Realtime 1.0",
+                   keyAccount: "VOLC_API_KEY",
+                   keyHint: "Volcano Engine console → 豆包语音 → API Key; enable 实时音视频通话 Doubao-Seed-Realtime-1.0",
+                   detail: "ByteDance / Volcano Engine: 16 kHz microphone in, 24 kHz voice out, whole-screen frames up to 2 FPS."),
+        LiveChoice(spec: "openai-realtime:gpt-realtime-2.1",
+                   name: "OpenAI Realtime (preview)",
+                   keyAccount: "OPENAI_API_KEY",
+                   keyHint: "platform.openai.com/api-keys",
+                   detail: "OpenAI Realtime API over WebSocket. Preview: the backend has not been run against the live API yet."),
+    ]
+
     /// `spec` when the app may use it, else the default.
     public static func forApp(_ spec: String?) -> String {
         guard let s = spec, let vendor = s.split(separator: ":").first.map(String.init),
               appVendors.contains(vendor.lowercased()) else { return appDefault }
         return s
+    }
+
+    /// The offered choice matching `spec`, or nil for a spec the picker does
+    /// not list (a model id edited in config, an alias, a future vendor).
+    public static func choice(for spec: String?) -> LiveChoice? {
+        let normalized = forApp(spec)
+        return appChoices.first { $0.spec == normalized }
+    }
+
+    /// The row the picker shows for the saved value: the matching choice, or a
+    /// temporary row carrying the exact spec so a custom model id is not reset.
+    public static func pickerChoice(for spec: String?) -> LiveChoice {
+        if let choice = choice(for: spec) { return choice }
+        let s = forApp(spec)
+        return LiveChoice(spec: s, name: s, keyAccount: keyAccount(for: s), keyHint: "", detail: "")
+    }
+
+    /// Keychain account (env var) a Live spec needs; nil for keyless backends.
+    public static func keyAccount(for spec: String) -> String? {
+        let vendor = spec.split(separator: ":").first.map { $0.lowercased() } ?? ""
+        return ["gemini-live": "GEMINI_API_KEY", "gemini": "GEMINI_API_KEY", "gemini-duplex": "GEMINI_API_KEY",
+                "openai-realtime": "OPENAI_API_KEY", "realtime": "OPENAI_API_KEY",
+                "openai": "OPENAI_API_KEY",
+                "doubao": "VOLC_API_KEY", "seed-realtime": "VOLC_API_KEY"][vendor]
     }
 }
 
@@ -923,7 +988,7 @@ public struct ErrorEvent: Codable, Equatable, Sendable {
 }
 
 public enum Freefall {
-    public static let version = "0.4.0"
+    public static let version = "0.4.1"
     public static let clientName = "Freefall.app/0.4"
     /// Value put in kCGEventSourceUserData on every event Freefall posts, so the
     /// listen-only tap can tell agent input from user input. Same as the Python core.

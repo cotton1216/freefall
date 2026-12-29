@@ -219,6 +219,7 @@ struct SettingsView: View {
     var models: some View {
         Form {
             brainSection
+            liveModelSection
             Section(header: FormHeader("API keys")) {
                 Picker("Key", selection: $keyAccount) {
                     ForEach(BrainLaunch.keyAccounts, id: \.self) { Text($0).font(T.mono) }
@@ -241,9 +242,66 @@ struct SettingsView: View {
                     }
                 }
                 if keyDraft.saveFailed { Text("Could not save to Keychain. Try again.").foregroundStyle(.red) }
-                Text("Keys stay in your login Keychain. Freefall hands the selected model's key (and the OpenAI key, for voice) only to the brain it starts on this Mac, as that process's environment: never over the network, never to files or logs. Saving a key or changing the model restarts that brain. A brain you start yourself, or a remote one, uses its own environment.")
+                Text("Keys stay in your login Keychain. Freefall hands the selected planner model's key, the Live model's key, and the OpenAI key (for voice) only to the brain it starts on this Mac, as that process's environment: never over the network, never to files or logs. Saving a key or changing a model restarts that brain. A brain you start yourself, or a remote one, uses its own environment.")
                     .font(T.callout).foregroundStyle(P.ink2)
             }
+        }
+    }
+
+    /// Live backend picker: the popover's Live switch uses this model and its
+    /// own key, independent of the planner provider above.
+    var liveModelSection: some View {
+        Section(header: FormHeader("Live model")) {
+            let current = LiveProviders.pickerChoice(for: state.liveProvider)
+            Picker("Live model", selection: Binding(get: { current.spec },
+                                                     set: { state.chooseLiveProvider($0) })) {
+                ForEach(LiveProviders.appChoices) { choice in
+                    Text(choice.name).tag(choice.spec)
+                }
+                if !LiveProviders.appChoices.contains(where: { $0.spec == current.spec }) {
+                    Text(current.name).tag(current.spec)
+                }
+            }
+            .pickerStyle(.menu)
+            .onAppear {
+                // Open on the key this Live backend needs, not the planner's.
+                if let account = LiveProviders.choice(for: state.liveProvider)?.keyAccount {
+                    keyAccount = account
+                }
+            }
+            .onChange(of: state.liveProvider) { _, newValue in
+                // Jump the API-key picker to the account this Live backend needs.
+                if let account = LiveProviders.choice(for: newValue)?.keyAccount {
+                    keyAccount = account
+                    keyDraft = KeychainDraft()
+                }
+            }
+            if let choice = LiveProviders.choice(for: state.liveProvider) {
+                LabeledContent("API key") {
+                    HStack(spacing: 6) {
+                        Text(choice.keyAccount ?? "No key needed").font(T.mono)
+                        if let account = choice.keyAccount {
+                            if KeychainStore.has(account: account) {
+                                Label("Saved", systemImage: "checkmark.circle.fill")
+                                    .font(T.caption).foregroundStyle(P.landed)
+                            } else {
+                                Label("Not saved", systemImage: "exclamationmark.circle.fill")
+                                    .font(T.caption).foregroundStyle(P.hold)
+                            }
+                        }
+                    }
+                }
+                Text(choice.detail).font(T.callout).foregroundStyle(P.ink2)
+                if let account = choice.keyAccount, !KeychainStore.has(account: account) {
+                    Text("Save \(account) in the API keys section below, then turn Live on from the menu-bar popover.")
+                        .font(T.callout).foregroundStyle(P.hold)
+                }
+                Text(choice.keyHint).font(T.caption).foregroundStyle(P.ink3)
+            } else {
+                Text("Custom Live model: \(current.spec).").font(T.callout).foregroundStyle(P.ink2)
+            }
+            Text("Live is the always-on voice and screen session started from the popover. It streams to this model while on, and uses its own key, separate from the planner above. Switching the Live model restarts the brain; the first Live session to a new company asks for disclosure consent.")
+                .font(T.callout).foregroundStyle(P.ink2)
         }
     }
 
